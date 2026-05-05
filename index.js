@@ -21,3 +21,4 @@ app.get('/', (req, res) => {
 app.use(router)
 
 app.listen(PORT, ()=> console.log(`Server is running on Port ${PORT}`))
+console.log("🔥🔥🔥 RESEND VERSION ACTIVE 🔥🔥🔥");

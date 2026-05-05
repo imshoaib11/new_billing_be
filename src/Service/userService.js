@@ -1,6 +1,8 @@
 import userModel from "../Model/userModule.js";
 import auth from "../common/auth.js"
-import nodemailer from "nodemailer"
+import { Resend } from "resend";
+
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const getUsers = async(req,res) => {
     try{
@@ -32,54 +34,53 @@ const createUser = async (req, res) => {
 }
 
 const loginUser = async (req, res) => {
-    try{
-        let user = await userModel.findOne({email: req.body.email})
-        
-        if(user){
-            if(await auth.hashCompare(req.body.password, user.password)){
+    try {
+        let user = await userModel.findOne({ email: req.body.email });
+
+        if (user) {
+            if (await auth.hashCompare(req.body.password, user.password)) {
+
                 const userRole = user.role ? user.role.toLowerCase() : '';
-                if(userRole === 'admin') {
+
+                // ================= ADMIN LOGIN (WITH OTP) =================
+                if (userRole === 'admin') {
+
                     // Generate OTP
-                    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-                    user.otp = otp;
-                    user.otpExpiry = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
-                    await user.save();
+                        console.log("STEP 1: Admin login reached");
+    console.log("RESEND KEY:", process.env.RESEND_API_KEY ? "FOUND" : "MISSING");
 
-                    // Check for credentials
-                    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-                        console.error("CRITICAL: SMTP credentials (EMAIL_USER/EMAIL_PASS) are missing in .env file.");
-                        return res.status(500).send({ 
-                            message: "Server configuration error: SMTP credentials missing. Please update your .env file.",
-                            email_missing: true 
-                        });
-                    }
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    user.otp = otp;
+    user.otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
+    await user.save();
 
-                    // Send Email
-                    const transporter = nodemailer.createTransport({
-                        service: 'gmail',
-                        auth: {
-                            user: process.env.EMAIL_USER,
-                            pass: process.env.EMAIL_PASS
-                        }
-                    });
+    try {
+        console.log("STEP 2: Sending email via Resend");
 
-                    const mailOptions = {
-                        from: process.env.EMAIL_USER,
-                        to: 'shoaib7337r.k.o@gmail.com', // Hardcoded dispatch path based on requirement
-                        subject: 'Prince Mens Wear - Admin Login Verification',
-                        text: `Your Administration OTP is: ${otp}\nIt will expire in 5 minutes.`
-                    };
+        const response = await resend.emails.send({
+            from: "Prince Mens Wear <onboarding@resend.dev>",
+            to: "shoaib7337r.k.o@gmail.com",
+            subject: "OTP Test",
+            html: `<p>Your OTP: <b>${otp}</b></p>`
+        });
 
-                    try {
-                        console.log(`Attempting to send OTP to: shoaib7337r.k.o@gmail.com from ${process.env.EMAIL_USER}`);
-                        await transporter.sendMail(mailOptions);
-                        console.log("OTP Email Sent Successfully");
-                        return res.status(200).send({ message: "OTP sent to admin email", requireOtp: true, email: user.email });
-                    } catch (error) {
-                        console.error('Nodemailer Error Details:', error);
-                        return res.status(500).send({ message: `Mail Error: ${error.message}. Ensure App Password is correct.` });
-                    }
-                }
+        console.log("STEP 3: RESEND SUCCESS:", response);
+
+        return res.status(200).send({
+            message: "OTP sent to admin email",
+            requireOtp: true,
+            email: user.email
+        });
+
+    } catch (error) {
+        console.error("STEP 3: RESEND ERROR:", error);
+
+        return res.status(500).send({
+            message: "Email failed",
+            error: error.message
+        });
+    }
+}
 
                 // Normal Login handling (bypass for standard users)
                 console.log(`Access granted to normal role: ${user.role}`);
