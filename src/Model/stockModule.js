@@ -13,6 +13,7 @@ const stockSchema = new mongoose.Schema({
   lpCuff: { type: Number, default: 0 },
   lpDower: { type: Number, default: 0 },
   creep: { type: Number, default: 0 },
+  baggy: { type: Number, default: 0 },
 
   fourWayShorts: { type: Number, default: 0 },
   tinTinShorts: { type: Number, default: 0 },
